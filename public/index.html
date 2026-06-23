@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Спільна дошка для малювання</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+
+        canvas {
+            border: 2px solid black;
+            cursor: crosshair;
+        }
+
+        .tools {
+            margin: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Спільна дошка для малювання</h1>
+
+<div class="tools">
+    <input type="color" id="color" value="#000000">
+    <input type="range" id="size" min="1" max="20" value="3">
+    <button id="clearBtn">Очистити</button>
+</div>
+
+<canvas id="canvas" width="900" height="500"></canvas>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+    const socket = io();
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const colorInput = document.getElementById("color");
+    const sizeInput = document.getElementById("size");
+    const clearBtn = document.getElementById("clearBtn");
+
+    let drawing = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    function drawLine(x1, y1, x2, y2, color, size) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = size;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+        drawing = true;
+        lastX = e.offsetX;
+        lastY = e.offsetY;
+    });
+
+    canvas.addEventListener("mouseup", () => {
+        drawing = false;
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+        drawing = false;
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+        if (!drawing) return;
+
+        const currentX = e.offsetX;
+        const currentY = e.offsetY;
+
+        const data = {
+            x1: lastX,
+            y1: lastY,
+            x2: currentX,
+            y2: currentY,
+            color: colorInput.value,
+            size: sizeInput.value
+        };
+
+        drawLine(data.x1, data.y1, data.x2, data.y2, data.color, data.size);
+
+        socket.emit("draw", data);
+
+        lastX = currentX;
+        lastY = currentY;
+    });
+
+    socket.on("draw", (data) => {
+        drawLine(data.x1, data.y1, data.x2, data.y2, data.color, data.size);
+    });
+
+    clearBtn.addEventListener("click", () => {
+        socket.emit("clear");
+    });
+
+    socket.on("clear", () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
+</script>
+
+</body>
+</html>
